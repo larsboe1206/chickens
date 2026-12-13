@@ -38,12 +38,14 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, collection, addDoc, doc, onSnapshot, runTransaction }
   from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
-// HIER deine Werte aus der Firebase-Konsole einsetzen
 const firebaseConfig = {
-  apiKey: "DEIN_API_KEY",
-  authDomain: "DEIN_PROJEKT.firebaseapp.com",
-  projectId: "DEIN_PROJEKT",
-  appId: "DEINE_APP_ID"
+  apiKey: "AIzaSyBwK1DO7TtG_Zrivg5TVflz7cAef_oC6kA",
+  authDomain: "chickens-1cc70.firebaseapp.com",
+  projectId: "chickens-1cc70",
+  storageBucket: "chickens-1cc70.firebasestorage.app",
+  messagingSenderId: "625516678147",
+  appId: "1:625516678147:web:d83253f99814220aef9236",
+  measurementId: "G-8DDYKLZTRY"
 };
 
 const app = initializeApp(firebaseConfig);
