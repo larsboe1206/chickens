@@ -4,17 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eierbestand</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark}
-body{font:1rem/1.5 system-ui,sans-serif;max-width:34rem;margin:auto;padding:1rem}
-input,button{font:inherit;padding:.5rem;border-radius:.4rem;border:1px solid #888}
-input[type=number]{width:5rem}
-button{background:#f2b705;color:#222;border-color:#f2b705;cursor:pointer}
-form{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end} label{display:grid}
-ul{list-style:none;padding:0}
-li{border-left:.5rem solid;padding:.5rem 1rem;margin-bottom:1rem;background:#8881}
-.gruen{border-color:#2e8b57}.gelb{border-color:#f2b705}.rot{border-color:#c0392b}
+:root{color-scheme:dark;--bg:#030407;--blau:#1558C9;--akzent:#D4FF24;--karte:#0c0f17;--text:#f2f5fb;--mulde:#05070c}
+*{box-sizing:border-box}
+body{font:500 1rem/1.4 Nunito,system-ui,sans-serif;background:var(--bg);color:var(--text);max-width:64rem;margin:auto;padding:1.25rem 1rem 7rem}
+h1{font-size:2.25rem;font-weight:800;margin:.25rem 0 1rem}
+input,button{font:inherit;border:0;border-radius:999px;padding:.6rem 1rem}
+input{background:var(--bg);color:var(--text);min-width:0;border:1px solid var(--blau)}
+button{background:var(--akzent);color:#030407;font-weight:800;cursor:pointer}
+.leise{background:none;color:inherit;text-decoration:underline}
+:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+#neu,.karton{background:var(--karte);border-radius:1.5rem;padding:1.25rem;border:1px solid #1558C966}
+#neu{display:flex;flex-wrap:wrap;gap:1rem;align-items:end} label{display:grid;gap:.25rem}
+#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem;margin:1rem 0}
+.karton{border-top:.6rem solid var(--farbe)}
+.gruen{--farbe:var(--blau)}.gelb{--farbe:var(--akzent)}.rot{--farbe:#ff4d5e}
+.karton h2{font-size:1.25rem;margin:0}
+.karton p{margin:.25rem 0 .75rem}
+.mulden{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem;background:var(--mulde);border:1px solid #1558C955;border-radius:1rem;padding:.75rem;max-height:20rem;overflow:auto}
+.ei{aspect-ratio:4/5;padding:0;border-radius:50%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fbe3c6,#d59a68 65%,#b0764a);box-shadow:0 4px 5px #0004;transition:transform .15s}
+.ei[aria-pressed=true]{transform:translateY(-5px);outline:3px solid var(--akzent);background:radial-gradient(circle at 35% 30%,#f6ffc4,#D4FF24 65%,#9fc200)}
+#leiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));background:var(--karte);border-radius:999px;border:1px solid var(--blau);box-shadow:0 6px 30px #000a;padding:.5rem;display:flex;gap:.5rem;white-space:nowrap}
 [hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.ei{transition:none}}
 </style>
 </head>
 <body>
@@ -24,11 +37,12 @@ li{border-left:.5rem solid;padding:.5rem 1rem;margin-bottom:1rem;background:#888
 <main id="app" hidden>
   <form id="neu">
     <label>Legedatum<input type="date" name="gelegt" required></label>
-    <label>Anzahl<input type="number" name="anzahl" min="1" max="10000" required></label>
-    <button>Hinzufügen</button>
+    <label>Anzahl<input type="number" name="anzahl" min="1" max="500" size="6" required></label>
+    <button>Eier einlegen</button>
   </form>
-  <ul id="liste"></ul>
-  <button id="logout">Abmelden</button>
+  <div id="liste"></div>
+  <button id="logout" class="leise">Abmelden</button>
+  <div id="leiste" hidden><button id="weg"></button><button id="abbruch" class="leise">Abbrechen</button></div>
 </main>
 
 <script type="module">
@@ -55,7 +69,8 @@ const fehler = e => $("meldung").textContent = "Fehler: " + (e.code || e.message
 const heute = () => new Date().toLocaleDateString("sv-SE"); // JJJJ-MM-TT
 const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const de = d => d.split("-").reverse().join(".");
-let stopp;
+let stopp, posten = [];
+const wahl = new Map(); // Posten-ID -> ausgewählte Eier
 
 $("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fehler);
 $("logout").onclick = () => signOut(auth);
@@ -65,35 +80,77 @@ onAuthStateChanged(auth, user => {
   $("app").hidden = !user;
   $("meldung").textContent = "";
   if (stopp) stopp();
+  posten = []; wahl.clear(); leiste();
   $("liste").replaceChildren();
   $("titel").textContent = "Eierbestand";
   if (user) stopp = onSnapshot(eier, zeigen, fehler);
 });
 
 function zeigen(snapshot) {
-  const posten = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+  posten = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => a.gelegt.localeCompare(b.gelegt));
-  $("titel").textContent = "Eierbestand: " + posten.reduce((s, p) => s + p.anzahl, 0);
-  $("liste").replaceChildren(...posten.map(p => {
-    const abgabe = plus(p.gelegt, 21), mhd = plus(p.gelegt, 28);
-    const rest = (Date.parse(abgabe) - Date.parse(heute())) / 864e5;
-    const [klasse, status] =
-      heute() > mhd ? ["rot", "MHD abgelaufen"] :
-      rest < 0 ? ["rot", "Abgabefrist vorbei"] :
-      rest === 0 ? ["gelb", "Heute rausgeben"] :
-      [rest <= 3 ? "gelb" : "gruen", "Noch " + rest + (rest === 1 ? " Tag" : " Tage")];
-    const li = document.createElement("li");
-    li.className = klasse;
-    li.innerHTML = `<b>${Number(p.anzahl)} Stück</b> · ${status}
-      <p>Gelegt: ${de(plus(p.gelegt, 0))}<br>Rausgeben bis: <strong>${de(abgabe)}</strong><br>MHD: ${de(mhd)}</p>
-      <form><input type="number" min="1" max="${Number(p.anzahl)}" value="${Number(p.anzahl)}" aria-label="Anzahl austragen" required><button>Austragen</button></form>`;
-    li.querySelector("form").onsubmit = e => {
-      e.preventDefault();
-      austragen(p.id, Number(li.querySelector("input").value)).catch(fehler);
-    };
-    return li;
-  }));
+  // Auswahl an den neuen Bestand anpassen
+  for (const [id, set] of wahl) {
+    const p = posten.find(p => p.id === id);
+    for (const i of set) if (!p || i >= p.anzahl) set.delete(i);
+  }
+  zeichnen();
 }
+
+function zeichnen() {
+  $("titel").textContent = posten.reduce((s, p) => s + p.anzahl, 0) + " Eier im Bestand";
+  $("liste").replaceChildren(...posten.map(karton));
+  if (!posten.length) $("liste").textContent = "Noch keine Eier da. Leg oben die ersten ein.";
+  leiste();
+}
+
+function karton(p) {
+  const abgabe = plus(p.gelegt, 21), mhd = plus(p.gelegt, 28);
+  const rest = (Date.parse(abgabe) - Date.parse(heute())) / 864e5;
+  const [klasse, status] =
+    heute() > mhd ? ["rot", "MHD abgelaufen"] :
+    rest < 0 ? ["rot", "Abgabefrist vorbei"] :
+    rest === 0 ? ["gelb", "Heute rausgeben"] :
+    [rest <= 3 ? "gelb" : "gruen", "Noch " + rest + (rest === 1 ? " Tag" : " Tage")];
+  const set = wahl.get(p.id) || new Set();
+  wahl.set(p.id, set);
+  const el = document.createElement("section");
+  el.className = "karton " + klasse;
+  el.innerHTML = `<h2>${status}</h2>
+    <p>Rausgeben bis <strong>${de(abgabe)}</strong><br>Gelegt ${de(plus(p.gelegt, 0))}, MHD ${de(mhd)}</p>
+    <div class="mulden"></div><button class="leise">Alle ${Number(p.anzahl)} auswählen</button>`;
+  el.querySelector(".mulden").append(...Array.from({ length: p.anzahl }, (_, i) => {
+    const ei = document.createElement("button");
+    ei.className = "ei";
+    ei.setAttribute("aria-label", "Ei " + (i + 1));
+    ei.setAttribute("aria-pressed", set.has(i));
+    ei.onclick = () => {
+      set.has(i) ? set.delete(i) : set.add(i);
+      ei.setAttribute("aria-pressed", set.has(i));
+      leiste();
+    };
+    return ei;
+  }));
+  el.querySelector(".leise").onclick = () => {
+    for (let i = 0; i < p.anzahl; i++) set.add(i);
+    zeichnen();
+  };
+  return el;
+}
+
+function leiste() {
+  const n = [...wahl.values()].reduce((s, set) => s + set.size, 0);
+  $("leiste").hidden = !n;
+  $("weg").textContent = n + (n === 1 ? " Ei austragen" : " Eier austragen");
+}
+
+$("abbruch").onclick = () => { wahl.clear(); zeichnen(); };
+$("weg").onclick = () => {
+  const auftrag = [...wahl].filter(([, set]) => set.size).map(([id, set]) => [id, set.size]);
+  wahl.clear();
+  zeichnen();
+  auftrag.forEach(([id, menge]) => austragen(id, menge).catch(fehler));
+};
 
 function austragen(id, menge) {
   const ref = doc(db, "eier", id);
