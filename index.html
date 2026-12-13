@@ -21,7 +21,7 @@ button:hover{filter:brightness(1.12)}
 #neu{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem;align-items:end}
 label{display:grid;gap:.35rem;font-size:.8125rem;color:var(--grau)}
 label input{font-size:1.0625rem;height:2.75rem} #neu button{height:2.75rem}
-#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:1.25rem;margin-top:3rem}
+#pakete{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:1.25rem;margin-top:1.25rem} #liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:1.25rem;margin-top:3rem}
 .karton{background:var(--karte);border-radius:1.75rem;padding:1.75rem;}
 .gruen{--farbe:#f5f5f7}.gelb{--farbe:#ff9f0a}.rot{--farbe:#ff453a}
 .karton h2{font-size:1.5rem;font-weight:600;letter-spacing:-.02em;margin:0;color:var(--farbe)}
@@ -56,12 +56,14 @@ dialog form{display:grid;gap:1rem}
   </form>
   <div id="liste"></div>
 
-  <h3>Eierschachteln</h3>
+  <h3>Verpackungen im Lager</h3>
+  <p style="color:var(--grau);margin-top:-.5rem">Hier werden fertige 6er- und 10er-Packungen angezeigt. Die Zahlen unten zählen deine leeren Verpackungen.</p>
   <form id="bestand" class="zeile">
-    <label>10er zu Hause<input type="number" name="z10" min="0" value="0" required></label>
-    <label>6er zu Hause<input type="number" name="z6" min="0" value="0" required></label>
+    <label>Leere 10er zu Hause<input type="number" name="z10" min="0" value="0" required></label>
+    <label>Leere 6er zu Hause<input type="number" name="z6" min="0" value="0" required></label>
     <button>Speichern</button>
   </form>
+  <div id="pakete"></div>
 
   <h3>Personen</h3>
   <form id="person" class="zeile">
@@ -70,6 +72,21 @@ dialog form{display:grid;gap:1rem}
   </form>
   <div id="personen"></div>
 
+  <dialog id="verpacken"><form id="vform">
+    <h2>Eier verpacken</h2>
+    <p id="vhinweis">Wähle die Größe der Verpackung für die ausgewählten Eier.</p>
+    <label>Verpackungsgröße<select name="groesse"><option value="10">10er-Verpackung</option><option value="6">6er-Verpackung</option></select></label>
+    <button>Verpacken</button>
+    <button type="button" id="vzu" class="leise">Abbrechen</button>
+  </form></dialog>
+  <dialog id="paketausgabe"><form id="pform">
+    <h2>Verpackung ausgeben</h2>
+    <p id="ptitel"></p>
+    <label>An wen?<select name="wer" required></select></label>
+    <p id="phinweis" role="alert"></p>
+    <button>Ausgeben</button>
+    <button type="button" id="pzu" class="leise">Abbrechen</button>
+  </form></dialog>
   <dialog id="ausgabe"><form id="aform">
     <h2 id="atitel"></h2>
     <label>An wen?<select name="wer"></select></label>
@@ -82,7 +99,7 @@ dialog form{display:grid;gap:1rem}
     <button type="button" id="azu" class="leise">Abbrechen</button>
   </form></dialog>
   <button id="logout" class="leise">Abmelden</button>
-  <div id="leiste" hidden><button id="weg"></button><button id="abbruch" class="leise">Abbrechen</button></div>
+  <div id="leiste" hidden><button id="verpackenStart" type="button">Verpacken</button><button id="weg" type="button"></button><button id="abbruch" class="leise" type="button">Abbrechen</button></div>
 </main>
 
 <script type="module">
@@ -106,12 +123,12 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app), db = getFirestore(app), eier = collection(db, "eier");
 const $ = id => document.getElementById(id);
 const fehler = e => $("meldung").textContent = "Fehler: " + (e.code || e.message);
-const heute = () => new Date().toLocaleDateString("sv-SE"); // JJJJ-MM-TT
+const heute = () => new Date().toLocaleDateString("sv-SE");
 const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const de = d => d.split("-").reverse().join(".");
-let stopp, posten = [], lager = { z10: 0, z6: 0, personen: {} };
+let stopp, posten = [], lager = { z10: 0, z6: 0, personen: {}, pakete: [] };
 const lagerRef = doc(db, "eier", "_lager");
-const wahl = new Map(); // Posten-ID -> ausgewählte Eier
+const wahl = new Map();
 
 $("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fehler);
 $("logout").onclick = () => signOut(auth);
@@ -121,18 +138,20 @@ onAuthStateChanged(auth, user => {
   $("app").hidden = !user;
   $("meldung").textContent = "";
   if (stopp) stopp();
-  posten = []; lager = { z10: 0, z6: 0, personen: {} }; wahl.clear(); leiste();
+  posten = []; lager = { z10: 0, z6: 0, personen: {}, pakete: [] }; wahl.clear(); leiste();
   $("liste").replaceChildren();
+  $("pakete").replaceChildren();
   $("titel").textContent = "Eierbestand";
   if (user) stopp = onSnapshot(eier, zeigen, fehler);
 });
 
 function zeigen(snapshot) {
-  lager = { z10: 0, z6: 0, personen: {}, ...snapshot.docs.find(d => d.id === "_lager")?.data() };
+  lager = { z10: 0, z6: 0, personen: {}, pakete: [], ...snapshot.docs.find(d => d.id === "_lager")?.data() };
+  // Ältere Datensätze enthalten noch keine Paketliste.
+  if (!Array.isArray(lager.pakete)) lager.pakete = [];
   zeigeLager();
   posten = snapshot.docs.filter(d => d.id !== "_lager").map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => a.gelegt.localeCompare(b.gelegt));
-  // Auswahl an den neuen Bestand anpassen
   for (const [id, set] of wahl) {
     const p = posten.find(p => p.id === id);
     for (const i of set) if (!p || i >= p.anzahl) set.delete(i);
@@ -141,9 +160,12 @@ function zeigen(snapshot) {
 }
 
 function zeichnen() {
-  $("titel").textContent = posten.reduce((s, p) => s + p.anzahl, 0) + " Eier im Bestand";
+  const lose = posten.reduce((s, p) => s + p.anzahl, 0);
+  const verpackt = lager.pakete.filter(p => !p.person).reduce((s, p) => s + p.eier.length, 0);
+  $("titel").textContent = (lose + verpackt) + " Eier zu Hause";
   $("liste").replaceChildren(...posten.map(karton));
-  if (!posten.length) $("liste").textContent = "Noch keine Eier da. Leg oben die ersten ein.";
+  if (!posten.length) $("liste").textContent = "Keine losen Eier vorhanden.";
+  zeigePakete();
   leiste();
 }
 
@@ -160,7 +182,7 @@ function karton(p) {
   const el = document.createElement("section");
   el.className = "karton " + klasse;
   el.innerHTML = `<h2>${status}</h2>
-    <p>Rausgeben bis <strong>${de(abgabe)}</strong><br>Gelegt ${de(plus(p.gelegt, 0))}, MHD ${de(mhd)}</p>
+    <p>Rausgeben bis <strong>${de(abgabe)}</strong><br>Gelegt ${de(p.gelegt)}, MHD ${de(mhd)}<br><strong>${p.anzahl} lose Eier</strong></p>
     <div class="mulden"></div><button class="leise">Alle ${Number(p.anzahl)} auswählen</button>`;
   el.querySelector(".mulden").append(...Array.from({ length: p.anzahl }, (_, i) => {
     const ei = document.createElement("button");
@@ -181,17 +203,42 @@ function karton(p) {
   return el;
 }
 
+function zeigePakete() {
+  const ziel = $("pakete");
+  const pakete = lager.pakete.filter(p => !p.person);
+  if (!pakete.length) {
+    ziel.textContent = "Noch keine gefüllten Verpackungen im Lager.";
+    return;
+  }
+  ziel.replaceChildren(...pakete.map(p => {
+    const el = document.createElement("section");
+    el.className = "karton";
+    const daten = [...new Set(p.eier.map(e => e.gelegt))].sort();
+    const datumText = daten.map(de).join(", ");
+    const h = document.createElement("h2");
+    h.textContent = `${p.groesse}er-Verpackung`;
+    const info = document.createElement("p");
+    info.textContent = `${p.eier.length} Eier · Legedatum: ${datumText}`;
+    const aus = document.createElement("button");
+    aus.textContent = "An Person ausgeben";
+    aus.onclick = () => oeffnePaketAusgabe(p.id);
+    el.append(h, info, aus);
+    return el;
+  }));
+}
+
 function leiste() {
   const n = [...wahl.values()].reduce((s, set) => s + set.size, 0);
   $("leiste").hidden = !n;
-  $("weg").textContent = n + (n === 1 ? " Ei ausgeben" : " Eier ausgeben");
+  $("weg").textContent = n + (n === 1 ? " Ei lose ausgeben" : " Eier lose ausgeben");
+  $("verpackenStart").textContent = n + (n === 1 ? " Ei verpacken" : " Eier verpacken");
 }
 
-// Ändert Schachteln und Personen, sicher auch bei zwei offenen Geräten
 function aendere(fn) {
   return runTransaction(db, async t => {
     const snap = await t.get(lagerRef);
-    const l = { z10: 0, z6: 0, personen: {}, ...snap.data() };
+    const l = { z10: 0, z6: 0, personen: {}, pakete: [], ...snap.data() };
+    if (!Array.isArray(l.pakete)) l.pakete = [];
     fn(l);
     t.set(lagerRef, l);
   });
@@ -204,23 +251,34 @@ function zeigeLager() {
   $("personen").replaceChildren(...leute.map(([id, p]) => {
     const el = document.createElement("div");
     el.className = "person";
+    const eigenePakete = lager.pakete.filter(x => x.person === id);
     const text = document.createElement("span");
-    text.textContent = p.name + ": " + (p.z10 || p.z6 ? `hat ${p.z10}× 10er und ${p.z6}× 6er` : "keine Schachtel");
+    text.textContent = `${p.name}: ${eigenePakete.length} gefüllte Verpackung(en) · ${p.z10 || 0} leere 10er · ${p.z6 || 0} leere 6er`;
     el.append(text);
     const knopf = (titel, fn) => {
       const b = document.createElement("button");
-      b.className = "leise";
-      b.textContent = titel;
+      b.className = "leise"; b.textContent = titel;
       b.onclick = () => aendere(fn).catch(fehler);
       el.append(b);
     };
-    for (const [feld, name] of [["z10", "10er"], ["z6", "6er"]])
+    for (const [feld, name] of [["z10", "Leere 10er"], ["z6", "Leere 6er"]])
       if (p[feld]) knopf(name + " zurück", l => {
         if (l.personen[id]?.[feld] > 0) { l.personen[id][feld]--; l[feld]++; }
       });
-    if (!p.z10 && !p.z6) knopf("Entfernen", l => { delete l.personen[id]; });
+    for (const paket of eigenePakete) {
+      const b = document.createElement("button");
+      b.className = "leise";
+      b.textContent = `${paket.groesse}er zurücknehmen`;
+      b.onclick = () => aendere(l => {
+        const gefunden = l.pakete.find(x => x.id === paket.id);
+        if (gefunden) gefunden.person = null;
+      }).catch(fehler);
+      el.append(b);
+    }
+    if (!p.z10 && !p.z6 && !eigenePakete.length) knopf("Entfernen", l => { delete l.personen[id]; });
     return el;
   }));
+  zeigePakete();
 }
 
 $("bestand").onsubmit = e => {
@@ -237,8 +295,81 @@ $("person").onsubmit = e => {
 };
 
 const anzahlWahl = () => [...wahl.values()].reduce((s, set) => s + set.size, 0);
+function auswahlAuftrag() {
+  return [...wahl].filter(([, set]) => set.size).map(([id, set]) => [id, [...set]]);
+}
 
-// Vorschlag: möglichst wenige freie Plätze, dann möglichst wenige Schachteln
+$("abbruch").onclick = () => { wahl.clear(); zeichnen(); };
+$("vzu").onclick = () => $("verpacken").close();
+$("verpackenStart").onclick = () => {
+  const n = anzahlWahl();
+  if (!n) return;
+  $("vhinweis").textContent = `${n} ausgewählte Eier. Für eine 6er- oder 10er-Verpackung muss die Auswahl genau passen.`;
+  $("vform").groesse.value = n === 6 ? "6" : "10";
+  $("verpacken").showModal();
+};
+
+$("vform").onsubmit = async e => {
+  e.preventDefault();
+  const groesse = Number(e.target.groesse.value), n = anzahlWahl();
+  if (n !== groesse) return $("vhinweis").textContent = `Bitte genau ${groesse} Eier auswählen. Aktuell sind ${n} ausgewählt.`;
+  const auftrag = auswahlAuftrag();
+  try {
+    await runTransaction(db, async t => {
+      const lr = await t.get(lagerRef);
+      const l = { z10: 0, z6: 0, personen: {}, pakete: [], ...lr.data() };
+      if (!Array.isArray(l.pakete)) l.pakete = [];
+      const refs = auftrag.map(([id]) => doc(db, "eier", id));
+      const snaps = [];
+      for (const ref of refs) snaps.push(await t.get(ref));
+      const inhalt = [];
+      for (let x = 0; x < auftrag.length; x++) {
+        const [id, indices] = auftrag[x], snap = snaps[x];
+        if (!snap.exists() || snap.data().anzahl < indices.length) throw new Error("Bestand hat sich geändert. Bitte neu auswählen.");
+        for (let i = 0; i < indices.length; i++) inhalt.push({ gelegt: snap.data().gelegt });
+      }
+      const feld = groesse === 10 ? "z10" : "z6";
+      if (l[feld] < 1) throw new Error(`Keine leere ${groesse}er-Verpackung vorhanden.`);
+      l[feld]--;
+      l.pakete.push({ id: "k" + crypto.randomUUID(), groesse, eier: inhalt, person: null, erstellt: heute() });
+      t.set(lagerRef, l);
+      for (let x = 0; x < auftrag.length; x++) {
+        const [id, indices] = auftrag[x], ref = refs[x], rest = snaps[x].data().anzahl - indices.length;
+        if (rest) t.update(ref, { anzahl: rest }); else t.delete(ref);
+      }
+    });
+    $("verpacken").close(); wahl.clear();
+  } catch (err) { $("vhinweis").textContent = err.message; }
+};
+
+function oeffnePaketAusgabe(id) {
+  const p = lager.pakete.find(x => x.id === id);
+  if (!p) return;
+  const f = $("pform");
+  f.wer.replaceChildren(new Option("Person auswählen", ""),
+    ...Object.entries(lager.personen).map(([pid, person]) => new Option(person.name, pid)));
+  $("ptitel").textContent = `${p.groesse}er-Verpackung mit ${p.eier.length} Eiern`;
+  $("phinweis").textContent = "";
+  f.dataset.paket = id;
+  $("paketausgabe").showModal();
+}
+$("pzu").onclick = () => $("paketausgabe").close();
+$("pform").onsubmit = async e => {
+  e.preventDefault();
+  const id = e.target.dataset.paket, wer = e.target.wer.value;
+  if (!wer) return $("phinweis").textContent = "Bitte eine Person auswählen.";
+  try {
+    await aendere(l => {
+      const p = l.pakete.find(x => x.id === id);
+      if (!p || p.person) throw new Error("Die Verpackung ist nicht mehr verfügbar.");
+      if (!l.personen[wer]) throw new Error("Person nicht gefunden.");
+      p.person = wer;
+    });
+    $("paketausgabe").close();
+  } catch (err) { $("phinweis").textContent = err.message; }
+};
+
+// Bestehende Ausgabe einzelner, loser Eier bleibt weiterhin möglich.
 function vorschlag(n) {
   let best = [0, 0], wert = Infinity;
   for (let a = 0; a <= Math.min(lager.z10, Math.ceil(n / 10)); a++)
@@ -248,49 +379,45 @@ function vorschlag(n) {
     }
   return best;
 }
-
-$("abbruch").onclick = () => { wahl.clear(); zeichnen(); };
 $("azu").onclick = () => $("ausgabe").close();
 $("weg").onclick = () => {
   const n = anzahlWahl(), f = $("aform");
-  $("atitel").textContent = n + (n === 1 ? " Ei ausgeben" : " Eier ausgeben");
+  $("atitel").textContent = n + (n === 1 ? " loses Ei ausgeben" : " lose Eier ausgeben");
   $("ahinweis").textContent = "";
   f.wer.replaceChildren(new Option("Ohne Person (nur austragen)", ""),
     ...Object.entries(lager.personen).map(([id, p]) => new Option(p.name, id)));
   [f.z10.value, f.z6.value] = vorschlag(n);
   $("ausgabe").showModal();
 };
-
 $("aform").onsubmit = async e => {
   e.preventDefault();
   const f = e.target, wer = f.wer.value, n = anzahlWahl();
   const z10 = wer ? Number(f.z10.value) : 0, z6 = wer ? Number(f.z6.value) : 0;
-  const auftrag = [...wahl].filter(([, set]) => set.size).map(([id, set]) => [id, set.size]);
+  const auftrag = auswahlAuftrag().map(([id, indices]) => [id, indices.length]);
   if (wer && z10 * 10 + z6 * 6 < n) return $("ahinweis").textContent = "Die Schachteln reichen für diese Eier nicht.";
   try {
     await runTransaction(db, async t => {
-      const l = { z10: 0, z6: 0, personen: {}, ...(await t.get(lagerRef)).data() };
-      const alte = [];
-      for (const [id, menge] of auftrag) {
-        const ref = doc(db, "eier", id), alt = await t.get(ref);
-        if (!alt.exists() || alt.data().anzahl < menge) throw new Error("Bestand hat sich geändert.");
-        alte.push([ref, alt.data().anzahl - menge]);
-      }
-      if (z10 > l.z10 || z6 > l.z6) throw new Error("Nicht genug Schachteln zu Hause.");
+      const lr = await t.get(lagerRef), l = { z10: 0, z6: 0, personen: {}, pakete: [], ...lr.data() };
+      const refs = auftrag.map(([id]) => doc(db, "eier", id)), alte = [];
+      for (const ref of refs) alte.push(await t.get(ref));
+      if (z10 > l.z10 || z6 > l.z6) throw new Error("Nicht genug leere Schachteln zu Hause.");
+      if (wer && !l.personen[wer]) throw new Error("Person nicht gefunden.");
       if (wer) {
-        if (!l.personen[wer]) throw new Error("Person nicht gefunden.");
         l.z10 -= z10; l.z6 -= z6;
-        l.personen[wer].z10 += z10; l.personen[wer].z6 += z6;
+        l.personen[wer].z10 = (l.personen[wer].z10 || 0) + z10;
+        l.personen[wer].z6 = (l.personen[wer].z6 || 0) + z6;
         t.set(lagerRef, l);
       }
-      for (const [ref, rest] of alte) rest ? t.update(ref, { anzahl: rest }) : t.delete(ref);
+      for (let i = 0; i < refs.length; i++) {
+        if (!alte[i].exists() || alte[i].data().anzahl < auftrag[i][1]) throw new Error("Bestand hat sich geändert.");
+      }
+      for (let i = 0; i < refs.length; i++) {
+        const rest = alte[i].data().anzahl - auftrag[i][1];
+        if (rest) t.update(refs[i], { anzahl: rest }); else t.delete(refs[i]);
+      }
     });
-    $("ausgabe").close();
-    wahl.clear();
-    zeichnen();
-  } catch (err) {
-    $("ahinweis").textContent = err.message;
-  }
+    $("ausgabe").close(); wahl.clear(); zeichnen();
+  } catch (err) { $("ahinweis").textContent = err.message; }
 };
 
 $("neu").gelegt.value = $("neu").gelegt.max = heute();
