@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eierbestand</title>
+<style>
+:root{color-scheme:light dark}
+body{font:1rem/1.5 system-ui,sans-serif;max-width:34rem;margin:auto;padding:1rem}
+input,button{font:inherit;padding:.5rem;border-radius:.4rem;border:1px solid #888}
+input[type=number]{width:5rem}
+button{background:#f2b705;color:#222;border-color:#f2b705;cursor:pointer}
+form{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end} label{display:grid}
+ul{list-style:none;padding:0}
+li{border-left:.5rem solid;padding:.5rem 1rem;margin-bottom:1rem;background:#8881}
+.gruen{border-color:#2e8b57}.gelb{border-color:#f2b705}.rot{border-color:#c0392b}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1 id="titel">Eierbestand</h1>
+<p id="meldung" role="alert"></p>
+<button id="login">Mit Google anmelden</button>
+<main id="app" hidden>
+  <form id="neu">
+    <label>Legedatum<input type="date" name="gelegt" required></label>
+    <label>Anzahl<input type="number" name="anzahl" min="1" max="10000" required></label>
+    <button>Hinzufügen</button>
+  </form>
+  <ul id="liste"></ul>
+  <button id="logout">Abmelden</button>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, doc, onSnapshot, runTransaction }
+  from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+
+// HIER deine Werte aus der Firebase-Konsole einsetzen
+const firebaseConfig = {
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  appId: "DEINE_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app), db = getFirestore(app), eier = collection(db, "eier");
+const $ = id => document.getElementById(id);
+const fehler = e => $("meldung").textContent = "Fehler: " + (e.code || e.message);
+const heute = () => new Date().toLocaleDateString("sv-SE"); // JJJJ-MM-TT
+const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const de = d => d.split("-").reverse().join(".");
+let stopp;
+
+$("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fehler);
+$("logout").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  $("login").hidden = !!user;
+  $("app").hidden = !user;
+  $("meldung").textContent = "";
+  if (stopp) stopp();
+  $("liste").replaceChildren();
+  $("titel").textContent = "Eierbestand";
+  if (user) stopp = onSnapshot(eier, zeigen, fehler);
+});
+
+function zeigen(snapshot) {
+  const posten = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => a.gelegt.localeCompare(b.gelegt));
+  $("titel").textContent = "Eierbestand: " + posten.reduce((s, p) => s + p.anzahl, 0);
+  $("liste").replaceChildren(...posten.map(p => {
+    const abgabe = plus(p.gelegt, 21), mhd = plus(p.gelegt, 28);
+    const rest = (Date.parse(abgabe) - Date.parse(heute())) / 864e5;
+    const [klasse, status] =
+      heute() > mhd ? ["rot", "MHD abgelaufen"] :
+      rest < 0 ? ["rot", "Abgabefrist vorbei"] :
+      rest === 0 ? ["gelb", "Heute rausgeben"] :
+      [rest <= 3 ? "gelb" : "gruen", "Noch " + rest + (rest === 1 ? " Tag" : " Tage")];
+    const li = document.createElement("li");
+    li.className = klasse;
+    li.innerHTML = `<b>${Number(p.anzahl)} Stück</b> · ${status}
+      <p>Gelegt: ${de(plus(p.gelegt, 0))}<br>Rausgeben bis: <strong>${de(abgabe)}</strong><br>MHD: ${de(mhd)}</p>
+      <form><input type="number" min="1" max="${Number(p.anzahl)}" value="${Number(p.anzahl)}" aria-label="Anzahl austragen" required><button>Austragen</button></form>`;
+    li.querySelector("form").onsubmit = e => {
+      e.preventDefault();
+      austragen(p.id, Number(li.querySelector("input").value)).catch(fehler);
+    };
+    return li;
+  }));
+}
+
+function austragen(id, menge) {
+  const ref = doc(db, "eier", id);
+  return runTransaction(db, async t => {
+    const alt = await t.get(ref);
+    if (!alt.exists() || menge > alt.data().anzahl) return;
+    const rest = alt.data().anzahl - menge;
+    rest ? t.update(ref, { anzahl: rest }) : t.delete(ref);
+  });
+}
+
+$("neu").gelegt.value = $("neu").gelegt.max = heute();
+$("neu").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target;
+  addDoc(eier, { gelegt: f.gelegt.value, anzahl: Number(f.anzahl.value) }).catch(fehler);
+  f.anzahl.value = "";
+};
+</script>
+</body>
+</html>
