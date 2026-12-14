@@ -50,13 +50,13 @@ span.ei{display:block}.ei.leer{background:none;box-shadow:none;border:2px dashed
 button.ei{touch-action:none;user-select:none;-webkit-user-select:none}
 .ziel.ueber{outline:3px dashed var(--blau)}
 #geist{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-50%);background:var(--blau);border-radius:999px;padding:.5rem 1rem}
-#chart{display:flex;gap:.3rem;align-items:end;height:10rem;margin:1rem 0}
-#chart div{flex:1;background:var(--blau);border-radius:.3rem .3rem 0 0;min-height:2px}
 #zurueck{position:fixed;right:1rem;top:1rem;background:var(--feld)}
 #zurueck:disabled{display:none}
 nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-bottom:2.5rem}
 nav a{color:var(--grau);text-decoration:none;padding:.5rem 1rem;border-radius:999px}
 nav a[aria-current=page]{background:var(--feld);color:var(--text)}
+.platz{text-align:center}.platz small{display:block;margin-top:.3rem;font-size:.625rem;line-height:1.3;color:var(--grau);white-space:pre}
+.mulden.klein{align-items:start;max-height:none;max-width:100%;padding:0;gap:.6rem .35rem}.mulden.g6{max-width:12rem!important}
 </style>
 </head>
 <body>
@@ -65,7 +65,7 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 <button id="login">Mit Google anmelden</button>
 <main id="app" hidden>
   <button id="zurueck" disabled>↩ Rückgängig</button>
-  <nav><a href="#eier">Eier</a><a href="#statistik">Statistik</a><a href="#bestellungen">Vorbestellungen</a><a href="#personen">Personen</a></nav>
+  <nav><a href="#eier">Eier</a><a href="#bestellungen">Vorbestellungen</a><a href="#personen">Personen</a></nav>
   <div data-seite="eier">
   <form id="neu">
     <label>Legedatum<input type="date" name="gelegt" required></label>
@@ -81,11 +81,6 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
     <label>6er<input type="number" name="z6" min="0" required></label>
     <button>Speichern</button>
   </form>
-  </div>
-  <div data-seite="statistik">
-  <h3>Legestatistik</h3>
-  <p id="stat"></p><div id="chart"></div>
-  <form id="hennen" class="zeile"><label>Anzahl Hühner<input type="number" name="h" min="0" required></label><button>Speichern</button></form>
   </div>
   <div data-seite="bestellungen">
   <h3>Vorbestellungen</h3>
@@ -306,7 +301,8 @@ function karton(p) {
     ziehbar(ei, p, i);
     mulden.append(ei);
   }
-  box.append(el("h2", "", text),
+  if (p.wer) box.className = "karton gruen";
+  box.append(el("h2", "", p.wer ? `Bei ${lager.personen[p.wer]?.name || "?"}` : text),
     el("p", "", `Rausgeben bis ${de(plus(p.gelegt, 21))} · Gelegt ${de(p.gelegt)} · MHD ${de(plus(p.gelegt, 28))}`),
     mulden, knopf(`Alle ${p.anzahl} auswählen`, () => { for (let i = 0; i < p.anzahl; i++) set.add(i); zeichnen(); }));
   return box;
@@ -322,10 +318,15 @@ function schachtel([id, p]) {
   const n = inhalt(p), alt = p.eier.map(e => e.gelegt).sort()[0], frisch = id.startsWith("neu");
   const [klasse, text] = alt ? status(alt) : ["gruen", frisch ? `Freie ${p.g}er` : "Leer"];
   const box = el("section", "karton " + klasse), mulden = el("div", `mulden klein g${p.g}`), knoepfe = el("div", "knoepfe");
-  for (let i = 0; i < p.g; i++) mulden.append(el("span", i < n ? "ei" : "ei leer"));
-  const wer = p.wer ? `Bei ${lager.personen[p.wer]?.name || "?"} · ` : "";
+  const einzeln = [...p.eier].sort((a, b) => a.gelegt.localeCompare(b.gelegt)).flatMap(e => Array(e.n).fill(e.gelegt));
+  for (let i = 0; i < p.g; i++) {
+    const platz = el("div", "platz");
+    platz.append(el("span", i < n ? "ei" : "ei leer"));
+    if (!p.wer && einzeln[i]) platz.append(el("small", "", `${de(einzeln[i]).slice(0, 6)}\n${de(plus(einzeln[i], 28)).slice(0, 6)}`));
+    mulden.append(platz);
+  }
   box.append(el("h2", "", text), el("p", "", frisch ? `Eier hierher ziehen · ${lager["z" + p.g]} frei` :
-    `${wer}${p.g}er · ${n} von ${p.g} Eiern` + (alt ? ` · bis ${de(plus(alt, 21))}` : "")), mulden, knoepfe);
+    `${p.g}er · ${n} von ${p.g} Eiern` + (alt && !p.wer ? ` · rausgeben bis ${de(plus(alt, 21))} · unter jedem Ei: Legedatum, darunter MHD` : "")), mulden, knoepfe);
   if (p.wer) {
     if (n) knoepfe.append(knopf("Voll zurück", () => aktion([], (s, l) => { l.packs[id].wer = null; })));
     knoepfe.append(knopf("Leer zurück", () => aktion([], (s, l) => {
@@ -344,15 +345,6 @@ function schachtel([id, p]) {
     }
   }
   return box;
-}
-
-// Legetage: beim ersten Mal aus dem vorhandenen Bestand übernommen
-function statistik(l) {
-  if (l.stat) return l.stat;
-  const st = {};
-  for (const e of [...posten.map(p => ({ gelegt: p.gelegt, n: p.anzahl })), ...Object.values(l.packs).flatMap(p => p.eier)])
-    st[e.gelegt] = (st[e.gelegt] || 0) + e.n;
-  return st;
 }
 
 function zeichnen() {
@@ -378,19 +370,7 @@ function zeichnen() {
     return zeile;
   }));
 
-  const st = statistik(lager);
-  const tage = Array.from({ length: 14 }, (_, i) => plus(heute(), i - 13));
-  const werte = tage.map(t => st[t] || 0), max = Math.max(1, ...werte), woche = summe(werte.slice(7));
-  $("chart").replaceChildren(...werte.map((w, i) => {
-    const balken = el("div");
-    balken.style.height = w / max * 100 + "%";
-    balken.title = `${de(tage[i])}: ${w}`;
-    return balken;
-  }));
-  $("stat").textContent = `Letzte 7 Tage: ${woche} Eier (davor ${summe(werte.slice(0, 7))}) · Ø ${(woche / 7).toFixed(1)} pro Tag` +
-    (lager.huehner ? ` · ${(woche / 7 / lager.huehner * 100).toFixed(0)} % Legeleistung` : "") + ` · Diagramm: 14 Tage, höchster Wert ${max}`;
-
-  for (const [form, felder] of [["bestand", { z10: lager.z10, z6: lager.z6 }], ["hennen", { h: lager.huehner || 0 }]])
+  for (const [form, felder] of [["bestand", { z10: lager.z10, z6: lager.z6 }]])
     if (!$(form).contains(document.activeElement)) for (const k in felder) $(form).elements[k].value = felder[k];
   optionen($("order").elements.wer, "Person wählen");
   optionen($("lwer"), "Ohne Person");
@@ -441,14 +421,11 @@ function formular(id, fn) {
 formular("neu", ({ gelegt, anzahl }, f) => {
   const id = doc(eier).id;
   aktion([id], (s, l) => {
-    l.stat = statistik(l);
-    l.stat[gelegt] = (l.stat[gelegt] || 0) + Number(anzahl);
     s[id] = { gelegt, anzahl: Number(anzahl) };
   });
   f.elements.anzahl.value = "";
 });
 formular("bestand", w => aktion([], (s, l) => { l.z10 = Number(w.z10); l.z6 = Number(w.z6); }));
-formular("hennen", w => aktion([], (s, l) => { l.huehner = Number(w.h); }));
 formular("person", ({ name }, f) => {
   if (name.trim()) aktion([], (s, l) => { l.personen["p" + Date.now()] = { name: name.trim() }; });
   f.reset();
