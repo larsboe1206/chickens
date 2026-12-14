@@ -54,6 +54,9 @@ button.ei{touch-action:none;user-select:none;-webkit-user-select:none}
 #chart div{flex:1;background:var(--blau);border-radius:.3rem .3rem 0 0;min-height:2px}
 #zurueck{position:fixed;right:1rem;top:1rem;background:var(--feld)}
 #zurueck:disabled{display:none}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-bottom:2.5rem}
+nav a{color:var(--grau);text-decoration:none;padding:.5rem 1rem;border-radius:999px}
+nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 </style>
 </head>
 <body>
@@ -62,6 +65,8 @@ button.ei{touch-action:none;user-select:none;-webkit-user-select:none}
 <button id="login">Mit Google anmelden</button>
 <main id="app" hidden>
   <button id="zurueck" disabled>↩ Rückgängig</button>
+  <nav><a href="#eier">Eier</a><a href="#statistik">Statistik</a><a href="#bestellungen">Vorbestellungen</a><a href="#personen">Personen</a></nav>
+  <div data-seite="eier">
   <form id="neu">
     <label>Legedatum<input type="date" name="gelegt" required></label>
     <label>Anzahl<input type="number" name="anzahl" min="1" max="500" required></label>
@@ -70,6 +75,19 @@ button.ei{touch-action:none;user-select:none;-webkit-user-select:none}
   <h3>Lose Eier</h3><div id="liste"></div>
   <h3>Schachteln zu Hause</h3><div id="daheim" class="raster"></div>
   <h3>Ausgegebene Schachteln</h3><div id="weg" class="raster"></div>
+  <h3>Leere Schachteln</h3>
+  <form id="bestand" class="zeile">
+    <label>10er<input type="number" name="z10" min="0" required></label>
+    <label>6er<input type="number" name="z6" min="0" required></label>
+    <button>Speichern</button>
+  </form>
+  </div>
+  <div data-seite="statistik">
+  <h3>Legestatistik</h3>
+  <p id="stat"></p><div id="chart"></div>
+  <form id="hennen" class="zeile"><label>Anzahl Hühner<input type="number" name="h" min="0" required></label><button>Speichern</button></form>
+  </div>
+  <div data-seite="bestellungen">
   <h3>Vorbestellungen</h3>
   <form id="order" class="zeile">
     <label>Person<select name="wer" required></select></label>
@@ -77,18 +95,12 @@ button.ei{touch-action:none;user-select:none;-webkit-user-select:none}
     <label>Bis wann<input type="date" name="datum" required></label>
     <button>Vormerken</button>
   </form><div id="orders"></div>
-  <h3>Legestatistik</h3>
-  <p id="stat"></p><div id="chart"></div>
-  <form id="hennen" class="zeile"><label>Anzahl Hühner<input type="number" name="h" min="0" required></label><button>Speichern</button></form>
-  <h3>Leere Schachteln</h3>
-  <form id="bestand" class="zeile">
-    <label>10er<input type="number" name="z10" min="0" required></label>
-    <label>6er<input type="number" name="z6" min="0" required></label>
-    <button>Speichern</button>
-  </form>
+  </div>
+  <div data-seite="personen">
   <h3>Personen</h3>
   <form id="person" class="zeile"><label>Name<input name="name" maxlength="40" required></label><button>Person anlegen</button></form>
   <div id="personen"></div>
+  </div>
   <button id="logout" class="leise">Abmelden</button>
   <div id="leiste" hidden><select id="lwer" aria-label="Person"></select><button id="lose">Lose ausgeben</button><button id="abbruch" class="leise">Abbrechen</button></div>
 </main>
@@ -396,6 +408,14 @@ function leiste() {
   $("leiste").hidden = !anzahlWahl();
   $("lose").textContent = anzahlWahl() + " lose ausgeben";
 }
+function seite() {
+  const links = [...document.querySelectorAll("nav a")];
+  const name = links.find(a => a.hash === location.hash)?.hash.slice(1) || "eier";
+  for (const a of links) a.ariaCurrent = a.hash === "#" + name ? "page" : "false";
+  for (const d of document.querySelectorAll("[data-seite]")) d.hidden = d.dataset.seite !== name;
+}
+addEventListener("hashchange", () => { seite(); wahl.clear(); zeichnen(); });
+seite();
 $("abbruch").onclick = () => { wahl.clear(); zeichnen(); };
 $("lose").onclick = () => {
   const auftrag = auswahl(), wer = $("lwer").value;
