@@ -370,8 +370,9 @@ function schachtel([id, p]) {
     if (!p.wer && einzeln[i]) platz.append(el("small", "", `${de(einzeln[i]).slice(0, 6)}\n${de(plus(einzeln[i], 28)).slice(0, 6)}`));
     mulden.append(platz);
   }
-  box.append(el("h2", "", text), el("p", "", frisch ? `Eier hierher ziehen · ${lager["z" + p.g]} frei` :
-    `${p.g}er · ${n} von ${p.g} Eiern` + ""), mulden, knoepfe);
+  if (p.wer) box.className = "karton gruen";
+  box.append(el("h2", "", p.wer ? `Bei ${lager.personen[p.wer]?.name || "?"}` : text), el("p", "", frisch ? `Eier hierher ziehen · ${lager["z" + p.g]} frei` :
+    `${p.g}er · ${n} von ${p.g} Eiern`), mulden, knoepfe);
   if (p.wer) {
     if (n) knoepfe.append(knopf("Voll zurück", () => aktion([], (s, l) => { l.packs[id].wer = null; })));
     knoepfe.append(knopf("Leer zurück", () => aktion([], (s, l) => {
