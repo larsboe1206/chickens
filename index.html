@@ -57,6 +57,11 @@ nav a{color:var(--grau);text-decoration:none;padding:.5rem 1rem;border-radius:99
 nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 .platz{text-align:center}.platz small{display:block;margin-top:.3rem;font-size:.625rem;line-height:1.3;color:var(--grau);white-space:pre}
 .mulden.klein{align-items:start;max-height:none;max-width:100%;padding:0;gap:.6rem .35rem}.mulden.g6{max-width:12rem!important}
+.ei{width:2.25rem;height:2.8rem;aspect-ratio:auto;justify-self:center;margin:0 auto}
+.mulden{grid-template-columns:repeat(auto-fill,2.6rem);justify-content:center}
+.mulden.g10{grid-template-columns:repeat(5,2.6rem)}.mulden.g6{grid-template-columns:repeat(3,2.6rem);max-width:100%!important}
+#liste{min-height:3rem}
+#ablage{position:fixed;left:50%;transform:translateX(-50%);bottom:1.25rem;z-index:8;width:min(22rem,90vw);text-align:center;padding:1.25rem;border-radius:1.25rem;background:#1c1c1ef2;border:2px dashed var(--blau)}
 </style>
 </head>
 <body>
@@ -72,7 +77,7 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
     <label>Anzahl<input type="number" name="anzahl" min="1" max="500" required></label>
     <button>Eier einlegen</button>
   </form>
-  <h3>Lose Eier</h3><div id="liste"></div>
+  <h3>Lose Eier</h3><div id="liste" data-ziel="lose"></div>
   <h3>Schachteln zu Hause</h3><div id="daheim" class="raster"></div>
   <h3>Ausgegebene Schachteln</h3><div id="weg" class="raster"></div>
   <h3>Leere Schachteln</h3>
@@ -96,6 +101,7 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
   <form id="person" class="zeile"><label>Name<input name="name" maxlength="40" required></label><button>Person anlegen</button></form>
   <div id="personen"></div>
   </div>
+  <div id="ablage" class="ziel" data-ziel="lose" hidden>Hier ablegen: Ei wird lose</div>
   <button id="logout" class="leise">Abmelden</button>
   <div id="leiste" hidden><select id="lwer" aria-label="Person"></select><button id="lose">Lose ausgeben</button><button id="abbruch" class="leise">Abbrechen</button></div>
 </main>
@@ -237,16 +243,15 @@ function auspacken(id) {
   });
 }
 
-// Ziehen mit Maus oder Finger; kurzes Antippen wählt aus
-function ziehbar(ei, p, i) {
+// Ziehen mit Maus oder Finger
+function zieh(ei, beginn, ablegen) {
   ei.onpointerdown = start => {
     let geist, ziel;
-    const set = wahl.get(p.id);
+    ei.gezogen = () => !!geist;
     const bewegen = e => {
       if (!geist && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 8) return;
       if (!geist) {
-        if (!set.has(i)) { set.add(i); ei.setAttribute("aria-pressed", true); }
-        geist = document.body.appendChild(el("div", "", anzahlWahl() + " 🥚"));
+        geist = document.body.appendChild(el("div", "", beginn() + " 🥚"));
         geist.id = "geist";
       }
       geist.style.left = e.clientX + "px"; geist.style.top = e.clientY + "px";
@@ -261,9 +266,10 @@ function ziehbar(ei, p, i) {
       removeEventListener("pointerup", ende);
       removeEventListener("pointercancel", ende);
       ziel?.classList.remove("ueber");
+      $("ablage").hidden = true;
       if (geist) {
         geist.remove();
-        if (ziel && e.type === "pointerup") verpacken(ziel.dataset.ziel, auswahl());
+        if (ziel && e.type === "pointerup") ablegen(ziel.dataset.ziel);
         leiste();
       }
     };
@@ -271,15 +277,47 @@ function ziehbar(ei, p, i) {
     addEventListener("pointerup", ende);
     addEventListener("pointercancel", ende);
     start.target.releasePointerCapture?.(start.pointerId);
-    ei.gezogen = () => !!geist;
   };
+}
+
+function ziehbar(ei, p, i) {
+  const set = wahl.get(p.id);
+  zieh(ei, () => {
+    set.add(i);
+    ei.setAttribute("aria-pressed", true);
+    return anzahlWahl();
+  }, ziel => { if (ziel !== "lose") verpacken(ziel, auswahl()); });
   ei.onclick = () => {
     if (ei.gezogen?.()) return;
-    const set = wahl.get(p.id);
     set.has(i) ? set.delete(i) : set.add(i);
     ei.setAttribute("aria-pressed", set.has(i));
     leiste();
   };
+}
+
+// Ein verpacktes Ei lose machen oder in eine andere Schachtel legen
+function umlegen(von, gelegt, ziel) {
+  if (ziel === von) return;
+  const loseId = posten.find(p => p.gelegt === gelegt)?.id || "d" + gelegt;
+  const neueId = "p" + Date.now();
+  aktion(ziel === "lose" ? [loseId] : [], (s, l) => {
+    const quelle = l.packs[von], ei = quelle?.eier.find(e => e.gelegt === gelegt);
+    if (!ei || quelle.wer) throw new Error("Ei nicht mehr vorhanden.");
+    if (ziel === "lose") {
+      s[loseId] = { gelegt, anzahl: (s[loseId]?.anzahl || 0) + 1 };
+    } else {
+      const g = ziel.startsWith("neu") ? Number(ziel.slice(3)) : 0;
+      if (g && !l["z" + g]) throw new Error("Keine leere Schachtel frei.");
+      const pack = g ? { g, wer: null, eier: [] } : l.packs[ziel];
+      if (!pack || pack.wer || inhalt(pack) >= pack.g) throw new Error("In dieser Schachtel ist kein Platz.");
+      const da = pack.eier.find(e => e.gelegt === gelegt);
+      da ? da.n++ : pack.eier.push({ gelegt, n: 1 });
+      if (g) { l.packs[neueId] = pack; l["z" + g]--; }
+    }
+    ei.n--;
+    quelle.eier = quelle.eier.filter(e => e.n);
+    if (!quelle.eier.length) { l["z" + quelle.g]++; delete l.packs[von]; }
+  });
 }
 
 function status(gelegt) {
@@ -321,12 +359,19 @@ function schachtel([id, p]) {
   const einzeln = [...p.eier].sort((a, b) => a.gelegt.localeCompare(b.gelegt)).flatMap(e => Array(e.n).fill(e.gelegt));
   for (let i = 0; i < p.g; i++) {
     const platz = el("div", "platz");
-    platz.append(el("span", i < n ? "ei" : "ei leer"));
+    const gelegt = einzeln[i];
+    const ei = el(!p.wer && gelegt ? "button" : "span", i < n ? "ei" : "ei leer");
+    if (!p.wer && gelegt) {
+      ei.type = "button";
+      ei.setAttribute("aria-label", "Ei vom " + de(gelegt) + " verschieben");
+      zieh(ei, () => { $("ablage").hidden = false; return 1; }, ziel => umlegen(id, gelegt, ziel));
+    }
+    platz.append(ei);
     if (!p.wer && einzeln[i]) platz.append(el("small", "", `${de(einzeln[i]).slice(0, 6)}\n${de(plus(einzeln[i], 28)).slice(0, 6)}`));
     mulden.append(platz);
   }
   box.append(el("h2", "", text), el("p", "", frisch ? `Eier hierher ziehen · ${lager["z" + p.g]} frei` :
-    `${p.g}er · ${n} von ${p.g} Eiern` + (alt && !p.wer ? ` · rausgeben bis ${de(plus(alt, 21))} · unter jedem Ei: Legedatum, darunter MHD` : "")), mulden, knoepfe);
+    `${p.g}er · ${n} von ${p.g} Eiern` + ""), mulden, knoepfe);
   if (p.wer) {
     if (n) knoepfe.append(knopf("Voll zurück", () => aktion([], (s, l) => { l.packs[id].wer = null; })));
     knoepfe.append(knopf("Leer zurück", () => aktion([], (s, l) => {
