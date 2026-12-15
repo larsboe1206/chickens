@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eier bestellen</title>
+<style>
+:root{color-scheme:dark;--bg:#030407;--blau:#0a84ff;--karte:#111113;--feld:#1c1c1e;--text:#f5f5f7;--grau:#98989d}
+*{box-sizing:border-box}
+body{font:400 1.0625rem/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);max-width:32rem;margin:auto;padding:3rem 1.25rem 5rem}
+h1{font-size:clamp(2rem,8vw,3rem);font-weight:600;letter-spacing:-.03em;text-align:center;margin:0 0 2rem}
+h2{font-size:1.4rem;font-weight:600;margin:2rem 0 1rem}
+input,button,select,textarea{font:inherit;border:0;border-radius:.75rem;padding:.7rem 1rem;background:var(--feld);color:var(--text);width:100%}
+button{background:var(--blau);color:#fff;font-weight:500;cursor:pointer;border-radius:999px;width:auto}
+button.leise{background:none;color:var(--blau);padding:.4rem 0}
+form{background:var(--karte);border-radius:1.5rem;padding:1.5rem;display:grid;gap:1rem}
+label{display:grid;gap:.3rem;font-size:.85rem;color:var(--grau)}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.haken{display:flex;gap:.75rem;align-items:start;color:var(--text);font-size:.9rem}.haken input{width:auto;margin-top:.25rem}
+nav{display:flex;justify-content:center;gap:.5rem;margin-bottom:1.5rem}
+nav a{color:var(--grau);text-decoration:none;padding:.5rem 1rem;border-radius:999px}
+nav a[aria-current=page]{background:var(--feld);color:var(--text)}
+.zeile{background:var(--karte);border-radius:1.25rem;padding:1rem 1.25rem;margin-bottom:.75rem;display:flex;gap:.75rem;align-items:center;justify-content:space-between}
+#meldung{text-align:center;color:#ff453a}
+.klein{color:var(--grau);font-size:.85rem}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--blau);outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>Eier bestellen</h1>
+<p id="meldung" role="alert"></p>
+
+<div id="gast" hidden>
+  <nav><a href="#anmelden">Anmelden</a><a href="#registrieren">Registrieren</a></nav>
+  <form id="login">
+    <label>E-Mail<input type="email" name="email" autocomplete="email" required></label>
+    <label>Passwort<input type="password" name="pw" autocomplete="current-password" required></label>
+    <button>Anmelden</button>
+    <button type="button" id="vergessen" class="leise">Passwort vergessen?</button>
+  </form>
+</div>
+
+<form id="reg" hidden>
+  <h2 id="regtitel" style="margin:0">Registrieren</h2>
+  <div id="zugang" style="display:grid;gap:1rem">
+    <label>E-Mail<input type="email" name="email" autocomplete="email" required></label>
+    <label>Passwort (mindestens 8 Zeichen)<input type="password" name="pw" minlength="8" autocomplete="new-password" required></label>
+  </div>
+  <div class="paar"><label>Vorname<input name="vorname" maxlength="60" required></label><label>Nachname<input name="nachname" maxlength="60" required></label></div>
+  <label>Straße und Hausnummer<input name="strasse" maxlength="80" required></label>
+  <div class="paar"><label>PLZ<input name="plz" maxlength="10" required></label><label>Ort<input name="ort" maxlength="60" required></label></div>
+  <label>Geburtsdatum<input type="date" name="geburtsdatum" min="1900-01-01" required></label>
+  <label class="haken"><input type="checkbox" name="zustimmung" required>Ich bin einverstanden, dass meine Angaben zur Abwicklung meiner Bestellungen gespeichert werden. Ich kann mein Profil jederzeit löschen lassen.</label>
+  <button id="regknopf">Registrieren</button>
+</form>
+
+<main id="kunde" hidden>
+  <p>Hallo <strong id="name"></strong>! <button id="logout" class="leise" style="display:inline">Abmelden</button></p>
+  <form id="bestellung">
+    <label>Anzahl Eier<input type="number" name="n" min="1" max="100" required></label>
+    <label>Bis wann brauchst du sie?<input type="date" name="datum" required></label>
+    <label>Bemerkung (optional)<textarea name="notiz" maxlength="200" rows="2"></textarea></label>
+    <button>Bestellen</button>
+  </form>
+  <h2>Meine Bestellungen</h2>
+  <div id="liste"></div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, deleteDoc, query, where, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBwK1DO7TtG_Zrivg5TVflz7cAef_oC6kA",
+  authDomain: "chickens-1cc70.firebaseapp.com",
+  projectId: "chickens-1cc70",
+  storageBucket: "chickens-1cc70.firebasestorage.app",
+  messagingSenderId: "625516678147",
+  appId: "1:625516678147:web:d83253f99814220aef9236",
+  measurementId: "G-8DDYKLZTRY"
+};
+
+const auth = getAuth(initializeApp(firebaseConfig)), db = getFirestore();
+const $ = id => document.getElementById(id);
+const meldung = t => $("meldung").textContent = t;
+const heute = () => new Date().toLocaleDateString("sv-SE");
+const de = d => d.split("-").reverse().join(".");
+const text = e => ({
+  "auth/invalid-credential": "E-Mail oder Passwort stimmt nicht.",
+  "auth/email-already-in-use": "Mit dieser E-Mail gibt es schon ein Konto. Bitte melde dich an.",
+  "auth/weak-password": "Das Passwort ist zu kurz.",
+  "permission-denied": "Das ist nicht erlaubt."
+}[e.code] || "Fehler: " + (e.code || e.message));
+const el = (tag, klasse = "", t = "") => Object.assign(document.createElement(tag), { className: klasse, textContent: t });
+
+let stopp, anmeldung = false;
+
+function seite() {
+  const reg = location.hash === "#registrieren";
+  document.querySelectorAll("nav a").forEach(a => a.ariaCurrent = (a.hash === "#registrieren") === reg ? "page" : "false");
+  if (!auth.currentUser) { $("login").hidden = reg; $("reg").hidden = !reg; }
+}
+addEventListener("hashchange", seite);
+
+onAuthStateChanged(auth, async user => {
+  if (stopp) stopp();
+  if (anmeldung) return;
+  meldung("");
+  $("gast").hidden = !!user;
+  $("kunde").hidden = true;
+  $("reg").hidden = true;
+  if (!user) { $("zugang").querySelectorAll("input").forEach(i => i.disabled = false); $("zugang").hidden = false; return seite(); }
+  try {
+    const profil = (await getDoc(doc(db, "users", user.uid))).data();
+    if (!profil) {
+      // Konto ohne Profil: nur noch die Angaben nachtragen
+      $("regtitel").textContent = "Bitte vervollständige dein Profil";
+      $("zugang").hidden = true;
+      $("zugang").querySelectorAll("input").forEach(i => i.disabled = true);
+      $("regknopf").textContent = "Speichern";
+      $("reg").hidden = false;
+      return;
+    }
+    zeigeKunde(user, profil);
+  } catch (e) { meldung(text(e)); }
+});
+
+function zeigeKunde(user, profil) {
+  $("reg").hidden = true;
+  $("kunde").hidden = false;
+  $("name").textContent = profil.vorname;
+  stopp = onSnapshot(query(collection(db, "orders"), where("uid", "==", user.uid)), snap => {
+    const liste = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.datum.localeCompare(a.datum));
+    $("liste").replaceChildren(...liste.map(b => {
+      const z = el("div", "zeile"), info = el("div");
+      info.append(el("div", "", `${b.n} Eier bis ${de(b.datum)}`),
+        el("div", "klein", { offen: "In Bearbeitung", erledigt: "Erledigt", abgelehnt: "Abgelehnt" }[b.status] || b.status));
+      z.append(info);
+      if (b.status === "offen") {
+        const k = el("button", "leise", "Stornieren");
+        k.onclick = () => deleteDoc(doc(db, "orders", b.id)).catch(e => meldung(text(e)));
+        z.append(k);
+      }
+      return z;
+    }));
+    if (!liste.length) $("liste").textContent = "Noch keine Bestellungen.";
+  }, e => meldung(text(e)));
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  try { await signInWithEmailAndPassword(auth, e.target.email.value, e.target.pw.value); }
+  catch (err) { meldung(text(err)); }
+};
+$("vergessen").onclick = async () => {
+  const mail = $("login").email.value;
+  if (!mail) return meldung("Trag oben deine E-Mail ein.");
+  try { await sendPasswordResetEmail(auth, mail); meldung("Wenn es ein Konto gibt, ist eine E-Mail unterwegs."); }
+  catch (err) { meldung(text(err)); }
+};
+$("logout").onclick = () => signOut(auth);
+
+$("reg").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  const profil = { vorname: f.vorname.value.trim(), nachname: f.nachname.value.trim(), strasse: f.strasse.value.trim(),
+    plz: f.plz.value.trim(), ort: f.ort.value.trim(), geburtsdatum: f.geburtsdatum.value, zugestimmt: true };
+  try {
+    if (!auth.currentUser) {
+      anmeldung = true; // Profil erst speichern, dann anzeigen
+      await createUserWithEmailAndPassword(auth, f.email.value, f.pw.value);
+    }
+    const user = auth.currentUser;
+    await setDoc(doc(db, "users", user.uid), { ...profil, email: user.email });
+    anmeldung = false;
+    $("gast").hidden = true;
+    zeigeKunde(user, profil);
+  } catch (err) { anmeldung = false; meldung(text(err)); }
+};
+
+$("bestellung").datum.min = heute();
+$("bestellung").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await addDoc(collection(db, "orders"), { uid: auth.currentUser.uid, n: Number(f.n.value), datum: f.datum.value,
+      notiz: f.notiz.value.trim(), status: "offen" });
+    f.reset();
+    meldung("");
+  } catch (err) { meldung(text(err)); }
+};
+</script>
+</body>
+</html>
