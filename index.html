@@ -62,6 +62,7 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 .mulden.g10{grid-template-columns:repeat(5,2.6rem)}.mulden.g6{grid-template-columns:repeat(3,2.6rem);max-width:100%!important}
 #liste{min-height:3rem}
 #ablage{position:fixed;left:50%;transform:translateX(-50%);bottom:1.25rem;z-index:8;width:min(22rem,90vw);text-align:center;padding:1.25rem;border-radius:1.25rem;background:#1c1c1ef2;border:2px dashed var(--blau)}
+.klein{color:var(--grau);font-size:.9rem}.person span{line-height:1.5}
 </style>
 </head>
 <body>
@@ -100,6 +101,9 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
   <h3>Personen</h3>
   <form id="person" class="zeile"><label>Name<input name="name" maxlength="40" required></label><button>Person anlegen</button></form>
   <div id="personen"></div>
+  <h3>Registrierte Kunden</h3>
+  <p class="klein">Bestellseite für deine Kunden: <a id="link" href="bestellen.html" style="color:var(--blau)">bestellen.html</a></p>
+  <div id="kunden"></div>
   </div>
   <div id="ablage" class="ziel" data-ziel="lose" hidden>Hier ablegen: Ei wird lose</div>
   <button id="logout" class="leise">Abmelden</button>
@@ -110,7 +114,7 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import { getFirestore, collection, doc, onSnapshot, runTransaction }
+import { getFirestore, collection, doc, onSnapshot, runTransaction, updateDoc, deleteDoc }
   from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -146,7 +150,7 @@ function norm(roh) {
   return l;
 }
 
-let stopp, posten = [], lager = norm(), verlauf = [];
+let stopp, posten = [], lager = norm(), verlauf = [], kunden = [], anfragen = [];
 const wahl = new Map();
 
 // Jede Änderung läuft hier durch und merkt sich den Stand davor
@@ -189,8 +193,11 @@ onAuthStateChanged(auth, user => {
   $("login").hidden = !!user;
   $("app").hidden = !user;
   if (stopp) stopp();
-  posten = []; lager = norm(); verlauf = []; wahl.clear(); zeichnen();
-  if (user) stopp = onSnapshot(eier, snap => {
+  posten = []; lager = norm(); verlauf = []; kunden = []; anfragen = []; wahl.clear(); zeichnen();
+  if (user) stopp = (() => {
+    const k = onSnapshot(collection(db, "users"), snap => { kunden = snap.docs.map(d => ({ uid: d.id, ...d.data() })); zeichnen(); }, fehler);
+    const a = onSnapshot(collection(db, "orders"), snap => { anfragen = snap.docs.map(d => ({ id: d.id, ...d.data() })); zeichnen(); }, fehler);
+    const e = onSnapshot(eier, snap => {
     lager = norm(snap.docs.find(d => d.id === "_lager")?.data());
     posten = snap.docs.filter(d => d.id !== "_lager").map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => a.gelegt.localeCompare(b.gelegt));
@@ -200,6 +207,8 @@ onAuthStateChanged(auth, user => {
     }
     zeichnen();
   }, fehler);
+    return () => { k(); a(); e(); };
+  })();
 });
 
 const auswahl = () => posten.filter(p => wahl.get(p.id)?.size).map(p => [p.id, wahl.get(p.id).size]);
@@ -405,16 +414,41 @@ function zeichnen() {
   $("weg").replaceChildren(...weg.map(schachtel));
   if (!weg.length) $("weg").textContent = "Niemand hat gerade eine Schachtel.";
 
+  const name = u => { const k = kunden.find(k => k.uid === u); return k ? `${k.vorname} ${k.nachname}` : "Unbekannt"; };
+  const alle = [
+    ...Object.entries(lager.bestellungen).map(([id, b]) => ({ ...b, name: lager.personen[b.wer]?.name || "?",
+      fertig: () => aktion([], (s, l) => { delete l.bestellungen[id]; }), ablehnen: null })),
+    ...anfragen.filter(a => a.status === "offen").map(a => ({ ...a, name: name(a.uid), kunde: true,
+      fertig: () => updateDoc(doc(db, "orders", a.id), { status: "erledigt" }).catch(fehler),
+      ablehnen: () => updateDoc(doc(db, "orders", a.id), { status: "abgelehnt" }).catch(fehler) }))
+  ].sort((a, b) => a.datum.localeCompare(b.datum));
   let bedarf = 0;
-  $("orders").replaceChildren(...Object.entries(lager.bestellungen).sort((a, b) => a[1].datum.localeCompare(b[1].datum)).map(([id, b]) => {
+  $("orders").replaceChildren(...alle.map(b => {
     bedarf += b.n;
     const da = summe(zuhause.filter(e => plus(e.gelegt, 21) >= b.datum).map(e => e.n));
     const zeile = el("div", "person");
-    zeile.append(el("span", "", `${lager.personen[b.wer]?.name || "?"}: ${b.n} Eier bis ${de(b.datum)} · ` +
-      (da >= bedarf ? "Bestand reicht" : `es fehlen ${bedarf - da}`)),
-      knopf("Erledigt / löschen", () => aktion([], (s, l) => { delete l.bestellungen[id]; })));
+    zeile.append(el("span", "", `${b.name}${b.kunde ? " (online)" : ""}: ${b.n} Eier bis ${de(b.datum)}` + (b.notiz ? ` · „${b.notiz}“` : "") + " · " +
+      (da >= bedarf ? "Bestand reicht" : `es fehlen ${bedarf - da}`)), knopf("Erledigt", b.fertig));
+    if (b.ablehnen) zeile.append(knopf("Ablehnen", b.ablehnen));
     return zeile;
   }));
+  if (!alle.length) $("orders").textContent = "Keine offenen Bestellungen.";
+
+  $("kunden").replaceChildren(...kunden.sort((a, b) => a.nachname.localeCompare(b.nachname)).map(k => {
+    const zeile = el("div", "person");
+    zeile.append(el("span", "", `${k.vorname} ${k.nachname} · ${k.strasse}, ${k.plz} ${k.ort} · geboren ${de(k.geburtsdatum)} · ${k.email}`));
+    if (!Object.values(lager.personen).some(p => p.uid === k.uid))
+      zeile.append(knopf("Als Person übernehmen", () => aktion([], (s, l) => { l.personen["u" + k.uid] = { name: `${k.vorname} ${k.nachname}`, uid: k.uid }; })));
+    zeile.append(knopf("Profil löschen", async () => {
+      if (!confirm(`Profil und Bestellungen von ${k.vorname} ${k.nachname} löschen?`)) return;
+      try {
+        await Promise.all(anfragen.filter(a => a.uid === k.uid).map(a => deleteDoc(doc(db, "orders", a.id))));
+        await deleteDoc(doc(db, "users", k.uid));
+      } catch (e) { fehler(e); }
+    }));
+    return zeile;
+  }));
+  if (!kunden.length) $("kunden").textContent = "Noch niemand hat sich registriert.";
 
   for (const [form, felder] of [["bestand", { z10: lager.z10, z6: lager.z6 }]])
     if (!$(form).contains(document.activeElement)) for (const k in felder) $(form).elements[k].value = felder[k];
