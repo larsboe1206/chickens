@@ -1,0 +1,19 @@
+name: Eier-Erinnerung
+on:
+  schedule:
+    - cron: "0 6 * * *"   # täglich 6:00 UTC = 7:00 bzw. 8:00 Uhr deutscher Zeit
+  workflow_dispatch:       # zum Testen von Hand
+jobs:
+  erinnern:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install firebase-admin@13
+      - run: node erinnerung.mjs
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+          SEVEN_KEY: ${{ secrets.SEVEN_KEY }}
+          SMS_NUMMER: ${{ secrets.SMS_NUMMER }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
