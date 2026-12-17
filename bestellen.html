@@ -3,34 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Eier bestellen</title>
+<title>Frische Eier bestellen</title>
 <style>
-:root{color-scheme:dark;--bg:#030407;--blau:#0a84ff;--karte:#111113;--feld:#1c1c1e;--text:#f5f5f7;--grau:#98989d}
+:root{color-scheme:light;--bg:#fff;--karte:#fff;--feld:#f6f1e7;--text:#2a2420;--grau:#85796f;--rot:#d8432f;--gelb:#f2b91a;--linie:#eee4d3}
 *{box-sizing:border-box}
-body{font:400 1.0625rem/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);max-width:32rem;margin:auto;padding:3rem 1.25rem 5rem}
-h1{font-size:clamp(2rem,8vw,3rem);font-weight:600;letter-spacing:-.03em;text-align:center;margin:0 0 2rem}
-h2{font-size:1.4rem;font-weight:600;margin:2rem 0 1rem}
-input,button,select,textarea{font:inherit;border:0;border-radius:.75rem;padding:.7rem 1rem;background:var(--feld);color:var(--text);width:100%}
-button{background:var(--blau);color:#fff;font-weight:500;cursor:pointer;border-radius:999px;width:auto}
-button.leise{background:none;color:var(--blau);padding:.4rem 0}
-form{background:var(--karte);border-radius:1.5rem;padding:1.5rem;display:grid;gap:1rem}
+body{font:400 1.0625rem/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);max-width:46rem;margin:auto;padding:2.5rem 1.25rem 5rem}
+.logo{display:block;width:5rem;height:5rem;margin:0 auto .5rem}
+.wasserzeichen{position:fixed;right:-4rem;bottom:-3rem;width:min(30rem,85vw);height:min(30rem,85vw);opacity:.14;z-index:-1;pointer-events:none}
+h1{font-size:clamp(2rem,8vw,3rem);font-weight:700;letter-spacing:-.03em;text-align:center;margin:0}
+.unter{text-align:center;color:var(--grau);margin:.25rem 0 2rem}
+h2{font-size:1.5rem;font-weight:700;margin:2.5rem 0 1rem}
+h3{margin:.5rem 0 0;font-size:1.1rem}
+input,button,select,textarea{font:inherit;border:0;border-radius:.75rem;padding:.7rem 1rem;background:var(--feld);color:var(--text);width:100%;box-shadow:inset 0 0 0 1px #e6dccb}
+button{background:var(--rot);color:#fff;font-weight:600;cursor:pointer;border-radius:999px;width:auto;box-shadow:none;padding:.75rem 1.5rem}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.4;cursor:not-allowed}
+button.leise{background:none;color:var(--rot);padding:.4rem 0}
+form{background:var(--karte);border:1px solid var(--linie);box-shadow:0 8px 28px #6b4e2e14;border-radius:1.5rem;padding:1.5rem;display:grid;gap:1rem}
 label{display:grid;gap:.3rem;font-size:.85rem;color:var(--grau)}
 .paar{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .haken{display:flex;gap:.75rem;align-items:start;color:var(--text);font-size:.9rem}.haken input{width:auto;margin-top:.25rem}
 nav{display:flex;justify-content:center;gap:.5rem;margin-bottom:1.5rem}
 nav a{color:var(--grau);text-decoration:none;padding:.5rem 1rem;border-radius:999px}
-nav a[aria-current=page]{background:var(--feld);color:var(--text)}
-.zeile{background:var(--karte);border-radius:1.25rem;padding:1rem 1.25rem;margin-bottom:.75rem;display:flex;gap:.75rem;align-items:center;justify-content:space-between}
-#meldung{text-align:center;color:#ff453a}
-.klein{color:var(--grau);font-size:.85rem}
+nav a[aria-current=page]{background:#fff0bf;color:var(--text);font-weight:600}
+#produkte{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem}
+.produkt{background:var(--karte);border:2px solid var(--linie);border-radius:1.5rem;padding:1.25rem;text-align:center;cursor:pointer;box-shadow:0 8px 28px #6b4e2e14;transition:border-color .15s,box-shadow .15s}
+.produkt:hover{border-color:#e3d2b3}
+.produkt[aria-checked=true]{border-color:var(--rot);box-shadow:0 0 0 4px #f2b91a66,0 8px 28px #6b4e2e14}
+.bild{height:6.5rem;display:grid;place-items:center}.bild svg{max-height:100%;max-width:100%;height:6.5rem}
+.preis{font-size:1.6rem;font-weight:700;margin:.25rem 0 0;color:var(--rot)}
+.klein{color:var(--grau);font-size:.85rem;margin:0}
+.zaehler{display:flex;gap:.75rem;align-items:center;justify-content:center;margin-top:.75rem}
+.rund{width:2.25rem;height:2.25rem;padding:0;border-radius:50%;font-size:1.25rem;line-height:1}
+.hinweis{color:var(--grau);text-align:center;font-size:.9rem;margin:1rem 0 0}
+#summe{font-weight:700;font-size:1.1rem}
+.zeile{background:var(--karte);border:1px solid var(--linie);border-radius:1.25rem;padding:1rem 1.25rem;margin-bottom:.75rem;display:flex;gap:.75rem;align-items:center;justify-content:space-between}
+#meldung{text-align:center;color:#c62828}
 [hidden]{display:none!important}
-:focus-visible{outline:2px solid var(--blau);outline-offset:2px}
+:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 </style>
 </head>
 <body>
-<h1>Eier bestellen</h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="huhn" viewBox="0 0 200 200">
+<path d="M52 100C26 92 18 66 28 46c14 8 28 22 40 40z" fill="#e9a82b"/>
+<path d="M44 104C40 66 76 56 108 66c30 8 46 34 40 64-6 28-34 34-58 32-28-3-44-26-46-58z" fill="#f7e9cc"/>
+<circle cx="130" cy="58" r="23" fill="#f7e9cc"/>
+<path d="M72 108c14-14 42-12 54 8-12 18-46 20-54-8z" fill="#ecd6a6"/>
+<circle cx="120" cy="36" r="8" fill="#d8432f"/><circle cx="132" cy="31" r="9" fill="#d8432f"/><circle cx="143" cy="37" r="7" fill="#d8432f"/>
+<path d="M149 54l19 7-19 8z" fill="#f2b91a"/>
+<ellipse cx="146" cy="78" rx="6" ry="10" fill="#d8432f"/>
+<circle cx="138" cy="54" r="3.4" fill="#2a2420"/>
+<path d="M92 160v22M112 160v22M92 182l-10 3M92 182l0 4M92 182l10 3M112 182l-10 3M112 182l0 4M112 182l10 3" stroke="#f2b91a" stroke-width="5" stroke-linecap="round" fill="none"/>
+</symbol></svg>
+<svg class="wasserzeichen" aria-hidden="true"><use href="#huhn"/></svg>
+<svg class="logo" aria-hidden="true"><use href="#huhn"/></svg>
+<h1>Frische Eier</h1>
+<p class="unter">Such dir etwas aus und bestell bequem vor.</p>
 <p id="meldung" role="alert"></p>
 
+<h2 style="margin-top:0">Unser Angebot</h2>
+<div id="produkte" role="radiogroup" aria-label="Produkt"></div>
+<p class="hinweis">Pro Bestellung höchstens 10 Eier: entweder 1 bis 5 einzelne Eier, eine 6er oder eine 10er Packung.</p>
+
+<h2>Bestellen</h2>
 <div id="gast" hidden>
   <nav><a href="#anmelden">Anmelden</a><a href="#registrieren">Registrieren</a></nav>
   <form id="login">
@@ -42,7 +76,7 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 </div>
 
 <form id="reg" hidden>
-  <h2 id="regtitel" style="margin:0">Registrieren</h2>
+  <h3 id="regtitel" style="margin:0">Registrieren</h3>
   <div id="zugang" style="display:grid;gap:1rem">
     <label>E-Mail<input type="email" name="email" autocomplete="email" required></label>
     <label>Passwort (mindestens 8 Zeichen)<input type="password" name="pw" minlength="8" autocomplete="new-password" required></label>
@@ -58,10 +92,10 @@ nav a[aria-current=page]{background:var(--feld);color:var(--text)}
 <main id="kunde" hidden>
   <p>Hallo <strong id="name"></strong>! <button id="logout" class="leise" style="display:inline">Abmelden</button></p>
   <form id="bestellung">
-    <label>Anzahl Eier<input type="number" name="n" min="1" max="100" required></label>
-    <label>Bis wann brauchst du sie?<input type="date" name="datum" required></label>
+    <label>Bis wann brauchst du die Eier?<input type="date" name="datum" required></label>
     <label>Bemerkung (optional)<textarea name="notiz" maxlength="200" rows="2"></textarea></label>
-    <button>Bestellen</button>
+    <div id="summe" aria-live="polite">Bitte oben ein Produkt wählen.</div>
+    <button id="bestellknopf" disabled>Jetzt bestellen</button>
   </form>
   <h2>Meine Bestellungen</h2>
   <div id="liste"></div>
@@ -93,9 +127,59 @@ const text = e => ({
   "auth/invalid-credential": "E-Mail oder Passwort stimmt nicht.",
   "auth/email-already-in-use": "Mit dieser E-Mail gibt es schon ein Konto. Bitte melde dich an.",
   "auth/weak-password": "Das Passwort ist zu kurz.",
-  "permission-denied": "Das ist nicht erlaubt."
+  "permission-denied": "Das ist nicht erlaubt.",
+  "unavailable": "Keine Verbindung."
 }[e.code] || "Fehler: " + (e.code || e.message));
 const el = (tag, klasse = "", t = "") => Object.assign(document.createElement(tag), { className: klasse, textContent: t });
+
+const PREIS = { einzeln: 45, "6er": 250, "10er": 380 };
+const euro = c => (c / 100).toFixed(2).replace(".", ",") + " €";
+const ART = { einzeln: "Einzelne Eier", "6er": "6er Packung", "10er": "10er Packung" };
+let wahl = null, einzeln = 1; // gewähltes Produkt, Anzahl bei Einzeleiern
+
+const ei = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="13" ry="16.5" fill="#d9a276"/><ellipse cx="${x - 4}" cy="${y - 6}" rx="4" ry="6" fill="#fff" opacity=".4"/>`;
+function bild(g) {
+  if (g === 1) return `<svg viewBox="0 0 130 80" role="img" aria-label="Einzelne Eier"><ellipse cx="65" cy="68" rx="52" ry="8" fill="#6b4e2e" opacity=".12"/>${ei(36, 48)}${ei(66, 42)}${ei(95, 50)}</svg>`;
+  const c = g / 2, w = c * 38 + 16;
+  let x = `<rect x="2" y="2" width="${w - 4}" height="102" rx="14" fill="#dcc7a3" stroke="#bfa57c" stroke-width="2"/>`;
+  for (let r = 0; r < 2; r++) for (let i = 0; i < c; i++) {
+    const cx = 27 + 38 * i, cy = 33 + 40 * r;
+    x += `<ellipse cx="${cx}" cy="${cy + 10}" rx="17" ry="10" fill="#c4a97f"/>${ei(cx, cy)}`;
+  }
+  return `<svg viewBox="0 0 ${w} 106" role="img" aria-label="${g}er Eierschachtel">${x}</svg>`;
+}
+
+function produkte() {
+  $("produkte").replaceChildren(...["einzeln", "6er", "10er"].map(art => {
+    const g = art === "einzeln" ? 1 : parseInt(art);
+    const k = el("div", "produkt");
+    k.tabIndex = 0;
+    k.setAttribute("role", "radio");
+    k.setAttribute("aria-checked", wahl?.art === art);
+    k.innerHTML = `<div class="bild">${bild(g)}</div><h3>${ART[art]}</h3>` +
+      (art === "einzeln" ? `<p class="preis">0,45 €</p><p class="klein">pro Ei, 1 bis 5 Stück</p>` :
+        `<p class="preis">${euro(PREIS[art])}</p><p class="klein">${euro(Math.round(PREIS[art] / g))} pro Ei</p>`);
+    if (art === "einzeln") {
+      const z = el("div", "zaehler");
+      const knopf = (t, d) => Object.assign(el("button", "rund", t), { type: "button", ariaLabel: d > 0 ? "Ein Ei mehr" : "Ein Ei weniger",
+        onclick: e => { e.stopPropagation(); einzeln = Math.min(5, Math.max(1, einzeln + d)); waehle("einzeln"); } });
+      z.append(knopf("−", -1), el("strong", "", einzeln + " Stück"), knopf("+", 1));
+      k.append(z);
+    }
+    const nehmen = () => waehle(art);
+    k.onclick = nehmen;
+    k.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); nehmen(); } };
+    return k;
+  }));
+}
+function waehle(art) {
+  wahl = { art, n: art === "einzeln" ? einzeln : parseInt(art) };
+  wahl.preis = art === "einzeln" ? einzeln * PREIS.einzeln : PREIS[art];
+  produkte();
+  $("summe").textContent = `${wahl.n} Eier · ${euro(wahl.preis)}`;
+  $("bestellknopf").disabled = false;
+}
+produkte();
 
 let stopp, anmeldung = false;
 
@@ -137,7 +221,7 @@ function zeigeKunde(user, profil) {
     const liste = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.datum.localeCompare(a.datum));
     $("liste").replaceChildren(...liste.map(b => {
       const z = el("div", "zeile"), info = el("div");
-      info.append(el("div", "", `${b.n} Eier bis ${de(b.datum)}`),
+      info.append(el("div", "", `${b.art ? ART[b.art] + ": " : ""}${b.n} Eier${b.preis ? ", " + euro(b.preis) : ""} bis ${de(b.datum)}`),
         el("div", "klein", { offen: "In Bearbeitung", erledigt: "Erledigt", abgelehnt: "Abgelehnt" }[b.status] || b.status));
       z.append(info);
       if (b.status === "offen") {
@@ -187,9 +271,11 @@ $("bestellung").onsubmit = async e => {
   e.preventDefault();
   const f = e.target;
   try {
-    await addDoc(collection(db, "orders"), { uid: auth.currentUser.uid, n: Number(f.n.value), datum: f.datum.value,
-      notiz: f.notiz.value.trim(), status: "offen" });
+    if (!wahl) return meldung("Bitte wähle zuerst ein Produkt.");
+    await addDoc(collection(db, "orders"), { uid: auth.currentUser.uid, art: wahl.art, n: wahl.n, preis: wahl.preis,
+      datum: f.datum.value, notiz: f.notiz.value.trim(), status: "offen" });
     f.reset();
+    wahl = null; $("summe").textContent = ""; $("bestellknopf").disabled = true; produkte();
     meldung("");
   } catch (err) { meldung(text(err)); }
 };
