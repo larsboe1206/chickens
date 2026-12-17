@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eierbestand</title>
 <style>
-:root{color-scheme:dark;--bg:#030407;--blau:#0a84ff;--karte:#111113;--feld:#1c1c1e;--text:#f5f5f7;--grau:#98989d}
+:root{color-scheme:light;--bg:#fff;--blau:#d8432f;--gelb:#f2b91a;--karte:#fff;--feld:#f6f1e7;--text:#2a2420;--grau:#85796f;--linie:#eee4d3}
 *{box-sizing:border-box}
 body{font:400 1.0625rem/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--text);max-width:68rem;margin:auto;padding:4rem 1.5rem 8rem}
 h1{font-size:clamp(2.25rem,7vw,3.5rem);font-weight:600;letter-spacing:-.03em;line-height:1.1;text-align:center;margin:0 0 2.5rem}
-#meldung{text-align:center;color:#ff453a}
+#meldung{text-align:center;color:#c62828}
 input,button{font:inherit;border:0;border-radius:999px;padding:.65rem 1.25rem}
-input{background:var(--feld);color:var(--text);box-shadow:inset 0 0 0 1px #ffffff1f;border-radius:.75rem;min-width:0}
+input{background:var(--feld);color:var(--text);box-shadow:inset 0 0 0 1px #e6dccb;border-radius:.75rem;min-width:0}
 button{background:var(--blau);color:#fff;font-weight:500;cursor:pointer;transition:filter .2s}
 button:hover{filter:brightness(1.12)}
 #login{display:block;margin:auto}
@@ -22,28 +22,28 @@ button:hover{filter:brightness(1.12)}
 label{display:grid;gap:.35rem;font-size:.8125rem;color:var(--grau)}
 label input{font-size:1.0625rem;height:2.75rem} #neu button{height:2.75rem}
 #liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:1.25rem;margin-top:3rem}
-.karton{background:var(--karte);border-radius:1.75rem;padding:1.75rem;}
-.gruen{--farbe:#f5f5f7}.gelb{--farbe:#ff9f0a}.rot{--farbe:#ff453a}
+.karton{background:var(--karte);border-radius:1.75rem;padding:1.75rem;border:1px solid var(--linie);box-shadow:0 8px 28px #6b4e2e14}
+.gruen{--farbe:#2e7d4f}.gelb{--farbe:#c98a00}.rot{--farbe:#c62828}
 .karton h2{font-size:1.5rem;font-weight:600;letter-spacing:-.02em;margin:0;color:var(--farbe)}
 .karton p{margin:.35rem 0 1.5rem;color:var(--grau);font-size:.95rem}
 .karton p strong{color:var(--text);font-weight:500}
 .mulden{display:grid;grid-template-columns:repeat(6,1fr);gap:.75rem .6rem;padding:.4rem;max-height:20rem;overflow:auto;margin-bottom:1rem}
 .ei{aspect-ratio:4/5;padding:0;border-radius:50%/60% 60% 40% 40%;background:radial-gradient(circle at 38% 28%,#f8e3cc,#dcaa7c 60%,#bd855a);box-shadow:0 3px 6px #0002;transition:transform .2s,background .2s}
 .ei[aria-pressed=true]{transform:scale(1.08);outline:3px solid var(--blau);outline-offset:2px}
-#leiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));display:flex;gap:1rem;align-items:center;white-space:nowrap;padding:.5rem 1.25rem .5rem .5rem;border-radius:999px;background:#1c1c1ecc;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid #ffffff1a}
+#leiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));display:flex;gap:1rem;align-items:center;white-space:nowrap;padding:.5rem 1.25rem .5rem .5rem;border-radius:999px;background:#ffffffe8;box-shadow:0 8px 30px #6b4e2e30;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid var(--linie)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.ei{transition:none}}
 h3{font-size:1.75rem;font-weight:600;letter-spacing:-.02em;margin:3.5rem 0 1rem}
 select{font:inherit;background:var(--feld);color:var(--text);border:0;border-radius:.75rem;padding:.65rem}
 .zeile{display:flex;flex-wrap:wrap;gap:1rem;align-items:end}
 .zeile input[type=number]{width:6rem}
-.person{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;background:var(--karte);border-radius:1.25rem;padding:1rem 1.25rem;margin-top:.75rem}
+.person{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;background:var(--karte);border:1px solid var(--linie);border-radius:1.25rem;padding:1rem 1.25rem;margin-top:.75rem}
 .person span{margin-right:auto}
-dialog{background:var(--karte);color:var(--text);border:1px solid #ffffff1a;border-radius:1.75rem;padding:1.75rem;width:min(24rem,92vw)}
-dialog::backdrop{background:#000a}
+dialog{background:var(--karte);color:var(--text);border:1px solid var(--linie);border-radius:1.75rem;padding:1.75rem;width:min(24rem,92vw)}
+dialog::backdrop{background:#2a242088}
 dialog form{display:grid;gap:1rem}
 .mulden.klein{max-width:16rem;margin:0 auto 1rem}.g10{grid-template-columns:repeat(5,1fr)}.g6{grid-template-columns:repeat(3,1fr);max-width:11rem!important}
-span.ei{display:block}.ei.leer{background:none;box-shadow:none;border:2px dashed #ffffff2e}
+span.ei{display:block}.ei.leer{background:none;box-shadow:none;border:2px dashed #00000026}
 .knoepfe{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:1.25rem}
 #leiste{gap:.75rem;padding-right:.5rem}#leiste button{padding:.6rem 1rem}
@@ -54,19 +54,35 @@ button.ei{touch-action:none;user-select:none;-webkit-user-select:none}
 #zurueck:disabled{display:none}
 nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-bottom:2.5rem}
 nav a{color:var(--grau);text-decoration:none;padding:.5rem 1rem;border-radius:999px}
-nav a[aria-current=page]{background:var(--feld);color:var(--text)}
+nav a[aria-current=page]{background:#fff0bf;color:var(--text);font-weight:600}
 .platz{text-align:center}.platz small{display:block;margin-top:.3rem;font-size:.625rem;line-height:1.3;color:var(--grau);white-space:pre}
 .mulden.klein{align-items:start;max-height:none;max-width:100%;padding:0;gap:.6rem .35rem}.mulden.g6{max-width:12rem!important}
 .ei{width:2.25rem;height:2.8rem;aspect-ratio:auto;justify-self:center;margin:0 auto}
 .mulden{grid-template-columns:repeat(auto-fill,2.6rem);justify-content:center}
 .mulden.g10{grid-template-columns:repeat(5,2.6rem)}.mulden.g6{grid-template-columns:repeat(3,2.6rem);max-width:100%!important}
 #liste{min-height:3rem}
-#ablage{position:fixed;left:50%;transform:translateX(-50%);bottom:1.25rem;z-index:8;width:min(22rem,90vw);text-align:center;padding:1.25rem;border-radius:1.25rem;background:#1c1c1ef2;border:2px dashed var(--blau)}
+#ablage{position:fixed;left:50%;transform:translateX(-50%);bottom:1.25rem;z-index:8;width:min(22rem,90vw);text-align:center;padding:1.25rem;border-radius:1.25rem;background:#fffffff2;border:2px dashed var(--blau)}
 .klein{color:var(--grau);font-size:.9rem}.person span{line-height:1.5}
 #orders,#personen,#kunden{margin-top:2rem}#orders:not(:has(*)){color:var(--grau)}
+h1{color:var(--text)}.logo{display:block;width:4.5rem;height:4.5rem;margin:0 auto .5rem}
+.wasserzeichen{position:fixed;right:-4rem;bottom:-3rem;width:min(30rem,85vw);height:min(30rem,85vw);opacity:.14;z-index:-1;pointer-events:none}
+.ei{box-shadow:0 3px 6px #6b4e2e40}.leise{font-weight:500}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="huhn" viewBox="0 0 200 200">
+<path d="M52 100C26 92 18 66 28 46c14 8 28 22 40 40z" fill="#e9a82b"/>
+<path d="M44 104C40 66 76 56 108 66c30 8 46 34 40 64-6 28-34 34-58 32-28-3-44-26-46-58z" fill="#f7e9cc"/>
+<circle cx="130" cy="58" r="23" fill="#f7e9cc"/>
+<path d="M72 108c14-14 42-12 54 8-12 18-46 20-54-8z" fill="#ecd6a6"/>
+<circle cx="120" cy="36" r="8" fill="#d8432f"/><circle cx="132" cy="31" r="9" fill="#d8432f"/><circle cx="143" cy="37" r="7" fill="#d8432f"/>
+<path d="M149 54l19 7-19 8z" fill="#f2b91a"/>
+<ellipse cx="146" cy="78" rx="6" ry="10" fill="#d8432f"/>
+<circle cx="138" cy="54" r="3.4" fill="#2a2420"/>
+<path d="M92 160v22M112 160v22M92 182l-10 3M92 182l0 4M92 182l10 3M112 182l-10 3M112 182l0 4M112 182l10 3" stroke="#f2b91a" stroke-width="5" stroke-linecap="round" fill="none"/>
+</symbol></svg>
+<svg class="wasserzeichen" aria-hidden="true"><use href="#huhn"/></svg>
+<svg class="logo" aria-hidden="true"><use href="#huhn"/></svg>
 <h1 id="titel">Eierbestand</h1>
 <p id="meldung" role="alert"></p>
 <button id="login">Mit Google anmelden</button>
@@ -428,7 +444,7 @@ function zeichnen() {
     bedarf += b.n;
     const da = summe(zuhause.filter(e => plus(e.gelegt, 21) >= b.datum).map(e => e.n));
     const zeile = el("div", "person");
-    zeile.append(el("span", "", `${b.name}${b.kunde ? " (online)" : ""}: ${b.n} Eier bis ${de(b.datum)}` + (b.notiz ? ` · „${b.notiz}“` : "") + " · " +
+    zeile.append(el("span", "", `${b.name}${b.kunde ? " (online)" : ""}: ${b.n} Eier${{ einzeln: " einzeln", "6er": " (6er Packung)", "10er": " (10er Packung)" }[b.art] || ""}${b.preis ? ", " + (b.preis / 100).toFixed(2).replace(".", ",") + " €" : ""} bis ${de(b.datum)}` + (b.notiz ? ` · „${b.notiz}“` : "") + " · " +
       (da >= bedarf ? "Bestand reicht" : `es fehlen ${bedarf - da}`)), knopf("Erledigt", b.fertig));
     if (b.ablehnen) zeile.append(knopf("Ablehnen", b.ablehnen));
     return zeile;
